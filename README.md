@@ -1,6 +1,15 @@
 # Discord Bot 🤖
 
-A Discord bot built with Python and **clean architecture**.
+A Discord bot built with Python and **clean architecture**. 
+
+## Features & Commands
+
+- **Startup Greeting**: Automatically says "👋 Hi everyone! I'm online and ready to go!" in the first available text channel of every server it's in when it starts.
+- **Message Tracking**: Continuously tracks the last message sent by each user and automatically saves this data to a CSV file (`statistics/last_messages.csv`).
+- **Commands** (Prefix: `!`):
+  - `!export` — Exports all statistics (members, last messages, and server structure) to the `statistics/` directory.
+  - `!members` — Exports a list of all server members and their roles to `statistics/members.csv`.
+  - `!serverinfo` or `!structure` — Exports the complete server structure (channels, categories, and roles) to `statistics/server_structure.md`.
 
 ## Project Structure
 
@@ -14,13 +23,20 @@ discord_bot/
 │   ├── __init__.py
 │   └── settings.py          # Environment variable loading & validation
 ├── domain/
-│   └── __init__.py          # Core business logic (future)
+│   ├── __init__.py
+│   └── models.py            # Core business models (ChannelInfo, MemberInfo, etc.)
 ├── application/
 │   ├── __init__.py
-│   └── event_handlers.py    # Use cases / event handlers
-└── infrastructure/
-    ├── __init__.py
-    └── bot.py               # Discord client setup & wiring
+│   ├── command_handler.py   # Routes messages to appropriate commands
+│   ├── event_handlers.py    # Startup event handlers
+│   └── statistics_service.py # Gathers server data & exports reports
+├── infrastructure/
+│   ├── __init__.py
+│   └── bot.py               # Discord client setup & wiring
+└── statistics/              # Generated reports (CSV/Markdown)
+    ├── last_messages.csv    
+    ├── members.csv          
+    └── server_structure.md  
 ```
 
 ## Setup
@@ -40,13 +56,11 @@ discord_bot/
    python main.py
    ```
 
-The bot will log in and send **"👋 Hi everyone! I'm online and ready to go!"** in the first available text channel of every server it's in.
-
 ## Architecture Layers
 
 | Layer              | Responsibility                                  |
 |--------------------|--------------------------------------------------|
 | **config**         | Load & validate environment variables            |
 | **domain**         | Core business logic (entities, value objects)     |
-| **application**    | Use cases and event handlers                     |
-| **infrastructure** | External services (Discord client, databases…)   |
+| **application**    | Use cases, services, and event/command handlers   |
+| **infrastructure** | External services (Discord client, APIs…)         |
