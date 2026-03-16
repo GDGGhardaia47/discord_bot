@@ -8,13 +8,17 @@ class OnReadyHandler:
 
     @staticmethod
     async def handle(client: discord.Client) -> None:
-        """Send a greeting message to the first available text channel."""
+        """Run startup logic like logging in terminal."""
         print(f"✅ Logged in as {client.user} (ID: {client.user.id})")
-
+        print(f"🌍 Connected to {len(client.guilds)} server(s):")
         for guild in client.guilds:
-            # Find the first text channel the bot can send messages to
-            for channel in guild.text_channels:
-                if channel.permissions_for(guild.me).send_messages:
-                    await channel.send(OnReadyHandler.GREETING_MESSAGE)
-                    print(f"📨 Sent greeting in #{channel.name} ({guild.name})")
-                    break
+            print(f"   - {guild.name} (ID: {guild.id})")
+
+
+class OnGuildJoinHandler:
+    """Handles the event when the bot joins a new guild/server."""
+
+    @staticmethod
+    async def handle(guild: discord.Guild) -> None:
+        """Log when the bot is added to a new server."""
+        print(f"🎉 Joined new server: {guild.name} (ID: {guild.id})")

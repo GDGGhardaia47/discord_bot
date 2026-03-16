@@ -5,11 +5,11 @@ A Discord bot built with Python and **clean architecture**.
 ## Features & Commands
 
 - **Startup Greeting**: Automatically says "👋 Hi everyone! I'm online and ready to go!" in the first available text channel of every server it's in when it starts.
-- **Message Tracking**: Continuously tracks the last message sent by each user and automatically saves this data to a CSV file (`statistics/last_messages.csv`).
+- **Message Tracking**: Continuously tracks the last message sent by each user and automatically saves this data to a CSV file (`statistics/{Server Name}/last_messages.csv`).
 - **Commands** (Prefix: `!`):
-  - `!export` — Exports all statistics (members, last messages, and server structure) to the `statistics/` directory.
-  - `!members` — Exports a list of all server members and their roles to `statistics/members.csv`.
-  - `!serverinfo` or `!structure` — Exports the complete server structure (channels, categories, and roles) to `statistics/server_structure.md`.
+  - `!export` — Exports all statistics (members, last messages, and server structure) to the `statistics/{Server Name}/` directory.
+  - `!members` — Exports a list of all server members, their roles, and account statistics (member join duration, account age, top role, and boost status) to `statistics/{Server Name}/members.csv`.
+  - `!serverinfo` or `!structure` — Exports the complete server structure (channels, categories, and roles) to `statistics/{Server Name}/server_structure.md`.
 
 ## Project Structure
 
@@ -34,9 +34,10 @@ discord_bot/
 │   ├── __init__.py
 │   └── bot.py               # Discord client setup & wiring
 └── statistics/              # Generated reports (CSV/Markdown)
-    ├── last_messages.csv    
-    ├── members.csv          
-    └── server_structure.md  
+    └── {Server Name}/
+        ├── last_messages.csv    
+        ├── members.csv          
+        └── server_structure.md  
 ```
 
 ## Setup

@@ -1,7 +1,7 @@
 import discord
 
 from application.command_handler import CommandHandler
-from application.event_handlers import OnReadyHandler
+from application.event_handlers import OnGuildJoinHandler, OnReadyHandler
 from application.statistics_service import StatisticsService
 
 
@@ -21,7 +21,7 @@ class DiscordBot:
 
         # Statistics service (keeps state across messages, exports files)
         self._stats_service = StatisticsService()
-        self._command_handler = CommandHandler(self._stats_service)
+        self._command_handler = CommandHandler(self._stats_service, self._client)
 
         self._register_events()
 
@@ -31,6 +31,10 @@ class DiscordBot:
         @self._client.event
         async def on_ready() -> None:
             await OnReadyHandler.handle(self._client)
+
+        @self._client.event
+        async def on_guild_join(guild: discord.Guild) -> None:
+            await OnGuildJoinHandler.handle(guild)
 
         @self._client.event
         async def on_message(message: discord.Message) -> None:

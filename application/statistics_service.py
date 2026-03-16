@@ -1,42 +1,54 @@
 """Application service — gathers server data and exports human-readable files."""
 
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import discord
 
-from domain.models import ChannelInfo, MemberInfo, MessageRecord, RoleInfo
+from domain.models import ChannelInfo, ChatMessageRecord, MemberInfo, MessageRecord, RoleInfo
 
 STATISTICS_DIR = Path(__file__).resolve().parent.parent / "statistics"
 
-
+def _get_guild_dir(guild: discord.Guild) -> Path:
+    safe_name = "".join(c for c in guild.name if c.isalnum() or c in (" ", "_", "-")).strip()
+    if not safe_name:
+        safe_name = str(guild.id)
+    guild_dir = STATISTICS_DIR / safe_name
+    guild_dir.mkdir(parents=True, exist_ok=True)
+    return guild_dir
 class StatisticsService:
     """Gathers guild statistics and writes CSV / Markdown reports."""
 
     def __init__(self) -> None:
         # In-memory store: {guild_id: {member_id: MessageRecord}}
         self._last_messages: dict[int, dict[int, MessageRecord]] = {}
+        self._history_fetched: set[int] = set()
         STATISTICS_DIR.mkdir(exist_ok=True)
 
     # ── Data gathering (Discord → Domain models) ─────────────────────
 
     @staticmethod
     def _gather_members(guild: discord.Guild) -> list[MemberInfo]:
+        print(f"👥 Gathering members data for {guild.name}...")
         return [
             MemberInfo(
                 id=m.id,
                 username=str(m),
                 display_name=m.display_name,
                 is_bot=m.bot,
+                created_at=m.created_at,
                 roles=[r.name for r in m.roles if r.name != "@everyone"],
                 joined_at=m.joined_at,
+                premium_since=m.premium_since,
+                top_role=m.top_role.name if m.top_role else None,
             )
             for m in sorted(guild.members, key=lambda m: m.display_name.lower())
         ]
 
     @staticmethod
     def _gather_channels(guild: discord.Guild) -> list[ChannelInfo]:
+        print(f"📋 Gathering channels data for {guild.name}...")
         channels: list[ChannelInfo] = []
         for ch in guild.channels:
             if isinstance(ch, discord.CategoryChannel):
@@ -59,14 +71,27 @@ class StatisticsService:
                     channel_type=ch_type,
                     category=ch.category.name if ch.category else "No Category",
                     position=ch.position,
+                    topic=getattr(ch, "topic", None),
+                    nsfw=getattr(ch, "nsfw", False),
+                    slowmode_delay=getattr(ch, "slowmode_delay", 0),
+                    user_limit=getattr(ch, "user_limit", 0),
                 )
             )
         return sorted(channels, key=lambda c: (c.category, c.position))
 
     @staticmethod
     def _gather_roles(guild: discord.Guild) -> list[RoleInfo]:
+        print(f"🎭 Gathering roles data for {guild.name}...")
         return [
-            RoleInfo(name=r.name, member_count=len(r.members), position=r.position)
+            RoleInfo(
+                name=r.name, 
+                member_count=len(r.members), 
+                position=r.position,
+                hex_color=str(r.color),
+                hoist=r.hoist,
+                mentionable=r.mentionable,
+                permissions=[name for name, value in r.permissions if value]
+            )
             for r in sorted(guild.roles, key=lambda r: r.position, reverse=True)
             if r.name != "@everyone"
         ]
@@ -75,63 +100,118 @@ class StatisticsService:
 
     def track_message(self, message: discord.Message) -> None:
         """Record a message as the author's latest and update the CSV."""
-        if message.author.bot or message.guild is None:
+        if message.guild is None:
             return
 
+        print(f"✉️ Tracking message from {message.author} in #{message.channel.name}")
+
         guild_id = message.guild.id
+        joined_at = getattr(message.author, "joined_at", None)
         self._last_messages.setdefault(guild_id, {})[message.author.id] = (
             MessageRecord(
                 member_id=message.author.id,
-                member_name=message.author.display_name,
-                content=(
-                    message.content[:100]
-                    if message.content
-                    else "(attachment / embed)"
-                ),
+                username=str(message.author),
+                display_name=message.author.display_name,
+                is_bot=message.author.bot,
                 channel_name=message.channel.name,
                 timestamp=message.created_at,
+                member_for=StatisticsService._format_duration(joined_at)
             )
         )
 
-        # Auto-save so the CSV always reflects the latest state
-        self._write_last_messages_csv(guild_id)
+    async def fetch_last_messages_history(self, guild: discord.Guild) -> None:
+        """Scan channel history to find the most recent message for each member."""
+        if guild.id in self._history_fetched:
+            print(f"⏭️ Skipping history fetch for {guild.name} (already scanned).")
+            return
+            
+        print(f"⏳ Fetching message history for {guild.name} (this might take a moment)...")
+        guild_records = self._last_messages.setdefault(guild.id, {})
+        
+        for ch in guild.text_channels:
+            if not ch.permissions_for(guild.me).read_message_history:
+                continue
+                
+            print(f"   🔍 Scanning #{ch.name}...")
+            try:
+                # Scan up to 1000 messages per channel to populate history realistically
+                async for msg in ch.history(limit=1000):
+                    existing = guild_records.get(msg.author.id)
+                    if not existing or msg.created_at > existing.timestamp:
+                        joined_at = getattr(msg.author, "joined_at", None)
+                        guild_records[msg.author.id] = MessageRecord(
+                            member_id=msg.author.id,
+                            username=str(msg.author),
+                            display_name=msg.author.display_name,
+                            is_bot=msg.author.bot,
+                            channel_name=ch.name,
+                            timestamp=msg.created_at,
+                            member_for=StatisticsService._format_duration(joined_at)
+                        )
+            except discord.HTTPException:
+                pass
+                
+        self._history_fetched.add(guild.id)
+        print(f"✅ Finished scanning history for {guild.name}.")
+        # Update the CSV with the populated data
+        self._write_last_messages_csv(guild)
 
     # ── File export ──────────────────────────────────────────────────
 
-    def export_members(self, guild: discord.Guild) -> Path:
-        """Write ``statistics/members.csv`` and return its path."""
-        members = self._gather_members(guild)
-        filepath = STATISTICS_DIR / "members.csv"
+    def export_members_and_bots(self, guild: discord.Guild) -> tuple[Path, Path]:
+        """Write ``statistics/members.csv`` and ``statistics/bots.csv``."""
+        all_members = self._gather_members(guild)
+        humans = [m for m in all_members if not m.is_bot]
+        bots = [m for m in all_members if m.is_bot]
+        
+        members_filepath = _get_guild_dir(guild) / "members.csv"
+        bots_filepath = _get_guild_dir(guild) / "bots.csv"
 
-        with open(filepath, "w", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            writer.writerow(
-                ["#", "Username", "Display Name", "Bot", "Roles", "Joined At"]
-            )
-            for idx, m in enumerate(members, start=1):
-                writer.writerow(
-                    [
-                        idx,
-                        m.username,
-                        m.display_name,
-                        "Yes" if m.is_bot else "No",
-                        " | ".join(m.roles) if m.roles else "None",
-                        (
-                            m.joined_at.strftime("%Y-%m-%d %H:%M UTC")
-                            if m.joined_at
-                            else "Unknown"
-                        ),
-                    ]
-                )
+        headers = [
+            "#",
+            "Username",
+            "Display Name",
+            "Roles",
+            "Top Role",
+            "Joined At",
+            "Member For",
+            "Account Created",
+            "Account Age",
+            "Booster Since",
+        ]
 
-        print(f"📄 Exported members list → {filepath}")
-        return filepath
+        def _write_csv(path: Path, dataset: list[MemberInfo]) -> None:
+            with open(path, "w", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                writer.writerow(headers)
+                for idx, m in enumerate(dataset, start=1):
+                    writer.writerow(
+                        [
+                            idx,
+                            m.username,
+                            m.display_name,
+                            " | ".join(m.roles) if m.roles else "None",
+                            m.top_role or "None",
+                            m.joined_at.strftime("%Y-%m-%d %H:%M UTC") if m.joined_at else "Unknown",
+                            StatisticsService._format_duration(m.joined_at),
+                            m.created_at.strftime("%Y-%m-%d %H:%M UTC") if m.created_at else "Unknown",
+                            StatisticsService._format_duration(m.created_at),
+                            m.premium_since.strftime("%Y-%m-%d %H:%M UTC") if m.premium_since else "Not Boosting",
+                        ]
+                    )
+        
+        _write_csv(members_filepath, humans)
+        _write_csv(bots_filepath, bots)
+
+        print(f"📄 Exported members list → {members_filepath}")
+        print(f"📄 Exported bots list → {bots_filepath}")
+        return members_filepath, bots_filepath
 
     def export_server_structure(self, guild: discord.Guild) -> Path:
         """Write ``statistics/server_structure.md`` and return its path."""
         channels = self._gather_channels(guild)
         roles = self._gather_roles(guild)
-        filepath = STATISTICS_DIR / "server_structure.md"
+        filepath = _get_guild_dir(guild) / "server_structure.md"
 
         lines: list[str] = [
             f"# 🏗️ Server Structure: {guild.name}",
@@ -159,7 +239,18 @@ class StatisticsService:
                 lines.append("")
 
             icon = icon_map.get(ch.channel_type, "📢")
-            lines.append(f"- {icon} **{ch.name}** ({ch.channel_type})")
+            extras = []
+            if getattr(ch, "nsfw", False):
+                extras.append("🔞 NSFW")
+            if getattr(ch, "slowmode_delay", 0) > 0:
+                extras.append(f"⏱️ Slowmode: {ch.slowmode_delay}s")
+            if getattr(ch, "user_limit", 0) > 0:
+                extras.append(f"👥 Limit: {ch.user_limit}")
+            
+            extras_str = f" [{', '.join(extras)}]" if extras else ""
+            lines.append(f"- {icon} **{ch.name}** ({ch.channel_type}){extras_str}")
+            if getattr(ch, "topic", None):
+                lines.append(f"  > {ch.topic}")
 
         lines += [
             "",
@@ -167,11 +258,19 @@ class StatisticsService:
             "",
             "## 🎭 Roles",
             "",
-            "| Role | Members |",
-            "|------|---------|",
+            "| Role | Members | Color | Separated | Mentionable | Key Permissions |",
+            "|------|---------|-------|-----------|-------------|-----------------|",
         ]
         for r in roles:
-            lines.append(f"| {r.name} | {r.member_count} |")
+            key_perms = []
+            for p in ["administrator", "manage_guild", "manage_roles", "manage_channels", "moderate_members"]:
+                if p in getattr(r, "permissions", []):
+                    key_perms.append(p.replace("_", " ").title())
+            perms_str = ", ".join(key_perms) if key_perms else "Standard"
+            hoist_str = "✅" if getattr(r, "hoist", False) else "❌"
+            ment_str = "✅" if getattr(r, "mentionable", False) else "❌"
+            color_str = f"`{r.hex_color}`" if getattr(r, "hex_color", "#000000") != "#000000" else "Default"
+            lines.append(f"| {r.name} | {r.member_count} | {color_str} | {hoist_str} | {ment_str} | {perms_str} |")
 
         with open(filepath, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
@@ -179,18 +278,114 @@ class StatisticsService:
         print(f"📄 Exported server structure → {filepath}")
         return filepath
 
-    def export_all(self, guild: discord.Guild) -> None:
+    def export_all(self, guild: discord.Guild) -> list[Path]:
         """Export every statistics file for *guild*."""
-        self.export_members(guild)
-        self._write_last_messages_csv(guild.id)
-        self.export_server_structure(guild)
+        p_members, p_bots = self.export_members_and_bots(guild)
+        p_messages = self._write_last_messages_csv(guild)
+        p_structure = self.export_server_structure(guild)
+        return [p_members, p_bots, p_messages, p_structure]
+
+    # ── Channel chat export ───────────────────────────────────────────
+
+    async def export_channel_chat(self, channel: discord.TextChannel | discord.VoiceChannel) -> Path:
+        """Fetch all messages from the last 30 days in *channel* and write a CSV.
+
+        The file is stored at:
+            statistics/<guild>/<category_name>/<channel_name>.csv
+        """
+        guild = channel.guild
+        category_name = channel.category.name if channel.category else "No Category"
+
+        # Sanitise folder / file names
+        safe_category = "".join(
+            c for c in category_name if c.isalnum() or c in (" ", "_", "-")
+        ).strip() or "No Category"
+        safe_channel = "".join(
+            c for c in channel.name if c.isalnum() or c in (" ", "_", "-")
+        ).strip() or str(channel.id)
+
+        category_dir = _get_guild_dir(guild) / safe_category
+        category_dir.mkdir(parents=True, exist_ok=True)
+        filepath = category_dir / f"{safe_channel}.csv"
+
+        # Time boundary: 30 days ago
+        after_date = datetime.now(timezone.utc) - timedelta(days=30)
+
+        # Collect messages
+        records: list[ChatMessageRecord] = []
+        async for msg in channel.history(limit=None, after=after_date, oldest_first=True):
+            # Build a human-readable reactions string, e.g. "👍 3, ❤️ 1"
+            reactions_str = ""
+            if msg.reactions:
+                parts = [f"{r.emoji} {r.count}" for r in msg.reactions]
+                reactions_str = ", ".join(parts)
+
+            # Detect replies
+            reply_to = None
+            if msg.reference and msg.reference.message_id:
+                reply_to = str(msg.reference.message_id)
+
+            records.append(
+                ChatMessageRecord(
+                    message_id=msg.id,
+                    author_username=str(msg.author),
+                    author_display_name=msg.author.display_name,
+                    is_bot=msg.author.bot,
+                    content=msg.content or "",
+                    timestamp=msg.created_at,
+                    attachments=len(msg.attachments),
+                    reactions=reactions_str,
+                    reply_to=reply_to,
+                    message_type=str(msg.type).replace("MessageType.", ""),
+                )
+            )
+
+        # Write CSV
+        headers = [
+            "#",
+            "Username",
+            "Display Name",
+            "Bot",
+            "Message",
+            "Time (UTC)",
+            "Relative",
+            "Attachments",
+            "Reactions",
+            "Reply To (ID)",
+            "Type",
+            "Message ID",
+        ]
+
+        with open(filepath, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(headers)
+            for idx, rec in enumerate(records, start=1):
+                writer.writerow(
+                    [
+                        idx,
+                        rec.author_username,
+                        rec.author_display_name,
+                        "Yes" if rec.is_bot else "No",
+                        rec.content,
+                        rec.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC"),
+                        self._relative_time(rec.timestamp),
+                        rec.attachments,
+                        rec.reactions,
+                        rec.reply_to or "",
+                        rec.message_type,
+                        rec.message_id,
+                    ]
+                )
+
+        print(f"📄 Exported {len(records)} messages → {filepath}")
+        return filepath
 
     # ── Internal helpers ─────────────────────────────────────────────
 
-    def _write_last_messages_csv(self, guild_id: int) -> Path:
+    def _write_last_messages_csv(self, guild: discord.Guild) -> Path:
         """Write ``statistics/last_messages.csv`` from in-memory data."""
-        records = self._last_messages.get(guild_id, {})
-        filepath = STATISTICS_DIR / "last_messages.csv"
+        records = self._last_messages.get(guild.id, {})
+        filepath = _get_guild_dir(guild) / "last_messages.csv"
 
         sorted_records = sorted(
             records.values(), key=lambda r: r.timestamp, reverse=True
@@ -199,16 +394,18 @@ class StatisticsService:
         with open(filepath, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(
-                ["Member", "Last Message", "Channel", "Time (UTC)", "Relative"]
+                ["Username", "Display Name", "Bot", "Channel", "Time (UTC)", "Relative", "Member For"]
             )
             for rec in sorted_records:
                 writer.writerow(
                     [
-                        rec.member_name,
-                        rec.content,
+                        rec.username,
+                        rec.display_name,
+                        "Yes" if getattr(rec, "is_bot", False) else "No",
                         f"#{rec.channel_name}",
                         rec.timestamp.strftime("%Y-%m-%d %H:%M UTC"),
                         self._relative_time(rec.timestamp),
+                        rec.member_for
                     ]
                 )
 
@@ -232,5 +429,33 @@ class StatisticsService:
         if hours < 24:
             return f"{hours} hour{'s' if hours != 1 else ''} ago"
 
-        days = hours // 24
-        return f"{days} day{'s' if days != 1 else ''} ago"
+        return StatisticsService._format_duration(dt)
+
+    @staticmethod
+    def _format_duration(dt: datetime | None) -> str:
+        """Return a human-readable duration in exactly days, then years/days in parentheses."""
+        if not dt:
+            return "Unknown"
+            
+        now = datetime.now(timezone.utc)
+        diff = now - dt
+        if diff.total_seconds() < 0:
+            return "Unknown"
+            
+        days = diff.days
+        years = days // 365
+        rem_days = days % 365
+        
+        paren_parts = []
+        if years > 0:
+            paren_parts.append(f"{years} year{'s' if years != 1 else ''}")
+        if rem_days > 0:
+            paren_parts.append(f"{rem_days} day{'s' if rem_days != 1 else ''}")
+            
+        paren_text = f" ({' and '.join(paren_parts)})" if paren_parts else ""
+        
+        # Omit parenthesis entirely if it would just repeat the exact same day count
+        if years == 0:
+            paren_text = ""
+            
+        return f"{days} day{'s' if days != 1 else ''}{paren_text}"
