@@ -150,3 +150,211 @@ class CommandHandler:
                 await message.channel.send("❌ I don't have permission to delete messages here.")
             except discord.HTTPException as e:
                 await message.channel.send(f"❌ Error clearing messages: {e}")
+
+        elif command == "chatall":
+            # Export all text & voice channels (last 30 days)
+            await message.channel.send(
+                f"⏳ Exporting **all channels** in **{message.guild.name}** (last 30 days)… This may take a while."
+            )
+            status_msg = await message.channel.send("Starting…")
+
+            async def _progress(text: str) -> None:
+                try:
+                    await status_msg.edit(content=text)
+                except discord.HTTPException:
+                    pass
+
+            try:
+                results = await self._stats_service.export_all_channels_chat(
+                    message.guild, progress_callback=_progress
+                )
+
+                # Build summary
+                total_msgs = 0
+                total_channels = 0
+                lines = []
+                for cat, channels_list in results.items():
+                    ch_parts = []
+                    for ch_name, count in channels_list:
+                        if count < 0:
+                            ch_parts.append(f"#{ch_name} ⚠️")
+                        else:
+                            ch_parts.append(f"#{ch_name} ({count})")
+                            total_msgs += count
+                        total_channels += 1
+                    lines.append(f"**{cat}**: {', '.join(ch_parts)}")
+
+                summary = "\n".join(lines)
+                await status_msg.edit(
+                    content=(
+                        f"✅ Exported **{total_channels}** channel(s) — "
+                        f"**{total_msgs}** total messages.\n\n{summary}"
+                    )
+                )
+            except Exception as e:
+                await message.channel.send(f"❌ Error exporting all channels: {e}")
+
+        elif command == "growth":
+            # Show member join trend
+            days = 30
+            if args:
+                try:
+                    days = int(args[0])
+                    days = max(1, min(days, 365))
+                except ValueError:
+                    pass
+
+            growth = self._stats_service.get_growth_data(message.guild, days=days)
+            total_joins = sum(count for _, count in growth)
+            max_count = max((count for _, count in growth), default=1) or 1
+
+            # Build a text-based bar chart
+            bar_full = "█"
+            bar_empty = "░"
+            bar_len = 12
+
+            chart_lines = []
+            for date_str, count in growth:
+                short_date = date_str[5:]  # "MM-DD"
+                filled = round((count / max_count) * bar_len) if max_count else 0
+                bar = bar_full * filled + bar_empty * (bar_len - filled)
+                chart_lines.append(f"`{short_date}` {bar} **{count}**")
+
+            # Split into chunks if too long (Discord 4096 char embed limit)
+            # Show last 15 days in the embed, full data in follow-up if needed
+            display_lines = chart_lines[-15:] if len(chart_lines) > 15 else chart_lines
+
+            embed = discord.Embed(
+                title=f"📈 Member Growth — Last {days} Day(s)",
+                description="\n".join(display_lines),
+                color=0x57F287,
+            )
+            embed.set_footer(text=f"Total new joins: {total_joins} | Total members: {message.guild.member_count}")
+            await message.channel.send(embed=embed)
+
+            # If we truncated, send the rest as a follow-up
+            if len(chart_lines) > 15:
+                remaining = chart_lines[:-15]
+                embed2 = discord.Embed(
+                    title=f"📈 Earlier Days ({days - 15} → 16 days ago)",
+                    description="\n".join(remaining),
+                    color=0x57F287,
+                )
+                await message.channel.send(embed=embed2)
+
+        elif command == "poll":
+            # Create a reaction poll
+            question = " ".join(args) if args else ""
+            if not question:
+                await message.channel.send("❌ Usage: `!poll What should we do for the next event?`")
+                return
+
+            embed = discord.Embed(
+                title="📊 Poll",
+                description=question,
+                color=0x5865F2,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.set_footer(text=f"Asked by {message.author.display_name}", icon_url=message.author.display_avatar.url)
+
+            poll_msg = await message.channel.send(embed=embed)
+            await poll_msg.add_reaction("✅")
+            await poll_msg.add_reaction("❌")
+
+            # Delete the original command message to keep chat clean
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
+
+        elif command == "userinfo":
+            # Show detailed info about a user
+            # Resolve the target member
+            target = None
+            if message.mentions:
+                target = message.mentions[0]
+            elif args:
+                # Try to find by name
+                search = " ".join(args).lower()
+                target = discord.utils.find(
+                    lambda m: search in m.display_name.lower() or search in str(m).lower(),
+                    message.guild.members,
+                )
+            else:
+                target = message.author
+
+            if target is None:
+                await message.channel.send("❌ Could not find that user. Try mentioning them: `!userinfo @user`")
+                return
+
+            # Build the embed
+            roles = [r.mention for r in target.roles if r.name != "@everyone"]
+            roles_str = ", ".join(roles) if roles else "None"
+
+            embed = discord.Embed(
+                title=f"👤 {target.display_name}",
+                color=target.color if target.color != discord.Color.default() else 0x5865F2,
+            )
+            embed.set_thumbnail(url=target.display_avatar.url)
+            embed.add_field(name="Username", value=str(target), inline=True)
+            embed.add_field(name="ID", value=str(target.id), inline=True)
+            embed.add_field(name="Bot", value="Yes 🤖" if target.bot else "No", inline=True)
+
+            if target.joined_at:
+                member_for = self._stats_service._format_duration(target.joined_at)
+                embed.add_field(
+                    name="Joined Server",
+                    value=f"{target.joined_at.strftime('%Y-%m-%d %H:%M UTC')}\n({member_for})",
+                    inline=True,
+                )
+
+            account_age = self._stats_service._format_duration(target.created_at)
+            embed.add_field(
+                name="Account Created",
+                value=f"{target.created_at.strftime('%Y-%m-%d %H:%M UTC')}\n({account_age})",
+                inline=True,
+            )
+
+            embed.add_field(name="Top Role", value=target.top_role.mention if target.top_role and target.top_role.name != "@everyone" else "None", inline=True)
+            embed.add_field(name=f"Roles ({len(roles)})", value=roles_str[:1024], inline=False)
+
+            if target.premium_since:
+                embed.add_field(name="Boosting Since", value=target.premium_since.strftime("%Y-%m-%d %H:%M UTC"), inline=True)
+
+            embed.set_footer(text=f"Requested by {message.author.display_name}")
+            await message.channel.send(embed=embed)
+
+        elif command == "help":
+            embed = discord.Embed(
+                title="📖 GDG Bot — Command List",
+                description="Here are all available commands:",
+                color=0x5865F2,
+            )
+
+            commands_list = {
+                "📊 Statistics": {
+                    "!export": "Export all statistics (members, bots, structure, messages)",
+                    "!members": "Export members & bots lists to CSV",
+                    "!chat": "Export current channel's last 30 days to CSV",
+                    "!chatall": "Export **all** channels' last 30 days to CSV",
+                    "!growth [days]": "Show member join trend (default: 30 days)",
+                },
+                "🏗️ Server": {
+                    "!serverinfo": "Export server structure (channels & roles)",
+                    "!replace": "Find & replace text in channel names",
+                    "!userinfo [@user]": "Show detailed info about a member",
+                },
+                "🛠️ Moderation": {
+                    "!clear <minutes>": "Delete messages from the last N minutes",
+                },
+                "🎉 Engagement": {
+                    "!poll <question>": "Create a quick ✅/❌ reaction poll",
+                },
+            }
+
+            for category, cmds in commands_list.items():
+                value = "\n".join(f"`{cmd}` — {desc}" for cmd, desc in cmds.items())
+                embed.add_field(name=category, value=value, inline=False)
+
+            embed.set_footer(text=f"Prefix: {PREFIX} | {message.guild.name}")
+            await message.channel.send(embed=embed)

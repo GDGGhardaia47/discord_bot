@@ -380,6 +380,67 @@ class StatisticsService:
         print(f"📄 Exported {len(records)} messages → {filepath}")
         return filepath
 
+    # ── Export all channels ───────────────────────────────────────────
+
+    async def export_all_channels_chat(
+        self, guild: discord.Guild, progress_callback=None
+    ) -> dict[str, list[tuple[str, int]]]:
+        """Export last 30 days of chat for every text & voice channel.
+
+        Returns a dict mapping category names to lists of (channel_name, message_count).
+        *progress_callback* is an optional ``async def(text)`` called with status updates.
+        """
+        results: dict[str, list[tuple[str, int]]] = {}
+
+        # Gather exportable channels
+        channels = []
+        for ch in guild.channels:
+            if isinstance(ch, (discord.TextChannel, discord.VoiceChannel)):
+                if ch.permissions_for(guild.me).read_message_history:
+                    channels.append(ch)
+
+        total = len(channels)
+        for i, ch in enumerate(channels, start=1):
+            cat_name = ch.category.name if ch.category else "No Category"
+            if progress_callback:
+                await progress_callback(
+                    f"📥 [{i}/{total}] Exporting **#{ch.name}** ({cat_name})…"
+                )
+            try:
+                filepath = await self.export_channel_chat(ch)
+                # Count rows (minus header)
+                with open(filepath, "r", encoding="utf-8") as f:
+                    msg_count = sum(1 for _ in f) - 1
+                results.setdefault(cat_name, []).append((ch.name, msg_count))
+            except Exception as exc:
+                print(f"⚠️ Failed to export #{ch.name}: {exc}")
+                results.setdefault(cat_name, []).append((ch.name, -1))
+
+        return results
+
+    # ── Growth data ──────────────────────────────────────────────────
+
+    @staticmethod
+    def get_growth_data(guild: discord.Guild, days: int = 30) -> list[tuple[str, int]]:
+        """Return a list of (date_string, joins_that_day) for the last *days* days."""
+        now = datetime.now(timezone.utc)
+        cutoff = now - timedelta(days=days)
+
+        # Count joins per day
+        join_counts: dict[str, int] = {}
+        for member in guild.members:
+            if member.joined_at and member.joined_at >= cutoff:
+                day_str = member.joined_at.strftime("%Y-%m-%d")
+                join_counts[day_str] = join_counts.get(day_str, 0) + 1
+
+        # Build a full list of days (even those with 0 joins)
+        result: list[tuple[str, int]] = []
+        for offset in range(days, -1, -1):
+            day = (now - timedelta(days=offset)).strftime("%Y-%m-%d")
+            result.append((day, join_counts.get(day, 0)))
+
+        return result
+
     # ── Internal helpers ─────────────────────────────────────────────
 
     def _write_last_messages_csv(self, guild: discord.Guild) -> Path:
