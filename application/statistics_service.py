@@ -1,7 +1,7 @@
 """Application service — gathers server data and exports human-readable files."""
 
 import csv
-import json
+import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -323,26 +323,167 @@ class StatisticsService:
         }
 
     def save_server_map(self, guild: discord.Guild) -> Path:
-        """Save the server map JSON to a local file in the /json directory."""
-        # Ensure 'json' directory exists at root
+        """Build an Obsidian markdown tree for the guild and return the server folder path."""
         project_root = Path(__file__).resolve().parent.parent
-        json_dir = project_root / "json"
-        json_dir.mkdir(exist_ok=True)
-        
-        # Sanitize filename
-        safe_name = "".join(c for c in guild.name if c.isalnum() or c in (" ", "_", "-")).strip()
-        safe_name = safe_name.replace(" ", "-") # Replace spaces with dashes for cleaner filenames
-        if not safe_name:
-            safe_name = str(guild.id)
-            
-        filepath = json_dir / f"{safe_name}.json"
-        
-        server_map = self.get_server_map(guild)
-        
-        with open(filepath, "w", encoding="utf-8") as f:
-            json.dump(server_map, f, indent=2, ensure_ascii=False)
-            
-        return filepath
+        obsidian_dir = project_root / "obsidian"
+        obsidian_dir.mkdir(exist_ok=True)
+
+        server_folder_name = self._safe_fs_name(guild.name, str(guild.id))
+        server_dir = obsidian_dir / server_folder_name
+
+        # Start from a clean folder on every map generation.
+        if server_dir.exists():
+            shutil.rmtree(server_dir)
+
+        channels_dir = server_dir / "community-channels"
+        roles_dir = server_dir / "community-roles"
+        channels_dir.mkdir(parents=True, exist_ok=True)
+        roles_dir.mkdir(parents=True, exist_ok=True)
+
+        channel_entries = self._write_obsidian_channel_tree(guild, channels_dir)
+        self._write_obsidian_role_maps(guild, roles_dir, channel_entries)
+        return server_dir
+
+    @staticmethod
+    def _safe_fs_name(name: str, fallback: str) -> str:
+        """Return a filesystem-safe name while preserving readable Unicode text."""
+        cleaned = name.replace("/", "-").replace("\\", "-").replace("\0", "").strip()
+        return cleaned or fallback
+
+    @staticmethod
+    def _channel_sort_key(channel: discord.abc.GuildChannel) -> tuple[int, int]:
+        return (channel.position, channel.id)
+
+    @staticmethod
+    def _is_bot_role(role: discord.Role) -> bool:
+        """Detect bot-managed or bot-only roles so they can be skipped in role maps."""
+        if role.is_default():
+            return False
+
+        if role.managed:
+            return True
+
+        normalized_name = role.name.casefold().replace("_", " ").replace("-", " ")
+        if "bot" in normalized_name:
+            return True
+
+        members = getattr(role, "members", [])
+        return bool(members) and all(getattr(member, "bot", False) for member in members)
+
+    @staticmethod
+    def _is_admin_role(role: discord.Role) -> bool:
+        """Treat explicit Admin role and administrator roles as global-access roles."""
+        return role.permissions.administrator or role.name.casefold() == "admin"
+
+    def _write_obsidian_channel_tree(
+        self, guild: discord.Guild, channels_dir: Path
+    ) -> list[dict[str, object]]:
+        """Create channel markdown files and return metadata used by role pages."""
+        entries: list[dict[str, object]] = []
+
+        categories = sorted(guild.categories, key=lambda c: (c.position, c.id))
+        for category in categories:
+            safe_category = self._safe_fs_name(category.name, str(category.id))
+            category_folder = f"< {safe_category} >"
+            category_dir = channels_dir / category_folder
+            category_dir.mkdir(parents=True, exist_ok=True)
+
+            for channel in sorted(category.channels, key=self._channel_sort_key):
+                if isinstance(channel, discord.CategoryChannel):
+                    continue
+
+                channel_stem = self._safe_fs_name(channel.name, str(channel.id))
+                (category_dir / f"{channel_stem}.md").write_text("", encoding="utf-8")
+
+                entries.append(
+                    {
+                        "channel": channel,
+                        "category_id": category.id,
+                        "category_name": category.name,
+                        "link": f"community-channels/{category_folder}/{channel_stem}",
+                    }
+                )
+
+        uncategorized_channels = [
+            channel
+            for channel in guild.channels
+            if not isinstance(channel, discord.CategoryChannel) and channel.category is None
+        ]
+        for channel in sorted(uncategorized_channels, key=self._channel_sort_key):
+            channel_stem = self._safe_fs_name(channel.name, str(channel.id))
+            (channels_dir / f"{channel_stem}.md").write_text("", encoding="utf-8")
+
+            entries.append(
+                {
+                    "channel": channel,
+                    "category_id": None,
+                    "category_name": None,
+                    "link": f"community-channels/{channel_stem}",
+                }
+            )
+
+        return entries
+
+    def _write_obsidian_role_maps(
+        self,
+        guild: discord.Guild,
+        roles_dir: Path,
+        channel_entries: list[dict[str, object]],
+    ) -> None:
+        """Create one role markdown file listing linked channels it can access."""
+        everyone_role = guild.default_role
+        ordered_categories = sorted(guild.categories, key=lambda c: (c.position, c.id))
+
+        roles = sorted(guild.roles, key=lambda r: r.position, reverse=True)
+        export_roles = [
+            role for role in roles if role.is_default() or not self._is_bot_role(role)
+        ]
+
+        for role in export_roles:
+            is_everyone = role.is_default()
+            role_title = "everyone" if is_everyone else role.name
+            role_filename = "everyone.md" if is_everyone else f"{self._safe_fs_name(role.name, str(role.id))}.md"
+            role_path = roles_dir / role_filename
+
+            if self._is_admin_role(role):
+                visible_channels = list(channel_entries)
+            else:
+                visible_channels = [
+                    entry
+                    for entry in channel_entries
+                    if self._has_view_access(entry["channel"], role, everyone_role)
+                ]
+
+            lines: list[str] = [f"# {role_title}", ""]
+
+            uncategorized = [
+                entry for entry in visible_channels if entry["category_id"] is None
+            ]
+            for entry in uncategorized:
+                lines.append(f"[[{entry['link']}]]")
+
+            if uncategorized:
+                lines.append("")
+
+            for category in ordered_categories:
+                category_entries = [
+                    entry
+                    for entry in visible_channels
+                    if entry["category_id"] == category.id
+                ]
+                if not category_entries:
+                    continue
+
+                lines.append(f"##### < {category.name} >")
+                lines.append("")
+                for entry in category_entries:
+                    lines.append(f"[[{entry['link']}]]")
+                lines.append("")
+
+            if not visible_channels:
+                lines.append("_No accessible channels._")
+
+            role_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
     def _get_roles_with_access(self, channel: discord.abc.GuildChannel, roles: list[discord.Role], everyone_role: discord.Role) -> list[str]:
         """Calculate which roles have VIEW_CHANNEL permission for a specific channel/category."""

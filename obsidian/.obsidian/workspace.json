@@ -1,0 +1,218 @@
+{
+  "main": {
+    "id": "c70615ff4192c1f7",
+    "type": "split",
+    "children": [
+      {
+        "id": "9ea6b4bef0b2b339",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "3219345bbcfa7342",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Graph view"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "3ae214841dcac1e3",
+    "type": "split",
+    "children": [
+      {
+        "id": "f922cdedc5cd0595",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "0e135a7df448e407",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "22525abc9d800a3a",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "11ecc1b1dfd935ae",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "27bc17e186c62808",
+    "type": "split",
+    "children": [
+      {
+        "id": "fe05bb8baf3cb343",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "23381a7995ebdda0",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "74b461d4dd209a8a",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "091b84fddc394030",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "229385dd85c3af4a",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "d424795ce73827b9",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "3219345bbcfa7342",
+  "lastOpenFiles": [
+    "GDG Ghardaia Members/community-roles/everyone.md",
+    "GDG Ghardaia Members/community-roles/<GDG Algiers>.md",
+    "GDG Ghardaia Members/community-roles/<Alaaeddine>.md",
+    "GDG Ghardaia Members/community-roles/<GDGC Batna>.md",
+    "GDG Ghardaia Members/community-roles/<GDG Batna>.md",
+    "GDG Ghardaia Members/community-roles/--------CLUBS--------.md",
+    "GDG Ghardaia Members/community-roles/[05] RAMDAN event.md",
+    "GDG Ghardaia Members/community-roles/[03] video.md",
+    "GDG Ghardaia Members/community-roles/[02] EventX.md",
+    "GDG Ghardaia Members/community-roles/[01] website.md",
+    "GDG Ghardaia Members/community-roles/EXTRA.md",
+    "GDG Ghardaia Members/community-roles/-------SIMPLE--------.md",
+    "GDG Ghardaia Members/community-roles/MEMBER.md",
+    "GDG Ghardaia Members/community-roles/OLD MEMBER.md",
+    "GDG Ghardaia Members/community-roles/Algorithms.md",
+    "GDG Ghardaia Members/community-roles/Mobile Dev.md",
+    "GDG Ghardaia Members/community-roles/Web Dev.md",
+    "GDG Ghardaia Members/community-roles/Dev.md",
+    "GDG Ghardaia Members/community-roles/UI-UX.md",
+    "GDG Ghardaia Members/community-roles/Graphic Design.md",
+    "GDG Ghardaia Members/community-roles/Design.md",
+    "GDG Ghardaia Members/community-roles/Content.md",
+    "GDG Ghardaia Members/community-roles/Photo Editing.md",
+    "GDG Ghardaia Members/community-roles/Video Montage.md",
+    "GDG Ghardaia Members/community-roles/Media.md",
+    "GDG Ghardaia Members/community-roles/Logistics.md",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ 🗑 BIN >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ [01] GDG WEBSITE >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ [05] IFTAR INSIGHTS >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ [04] EXPERIENCE PASSING >",
+    "GDG Ghardaia Members/community-channels/< ⸻⸻⊰ ARCHIVE ⊱⸻⸻ >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ [02] EVENTX >",
+    "GDG Ghardaia Members/community-channels/< ⸻⸻⊰ EVENTS ⊱⸻⸻ >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ DEV TEAM >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ DESIGN TEAM >",
+    "GDG Ghardaia Members/community-channels/< ╭・➤ MEDIA TEAM >"
+  ]
+}

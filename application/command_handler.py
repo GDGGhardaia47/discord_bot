@@ -54,12 +54,14 @@ class CommandHandler:
             # Just export structure
             self._stats_service.export_server_structure(message.guild)
         elif command == "map":
-            # Generate and save a structured JSON map of the server locally
-            await message.channel.send("⏳ Generating and saving server map...")
+            # Generate and save an Obsidian markdown map of channels and role links
+            await message.channel.send("⏳ Building Obsidian map files from scratch...")
             try:
                 filepath = self._stats_service.save_server_map(message.guild)
-                await message.channel.send(f"✅ Server map for **{message.guild.name}** has been updated in /json/folder.")
-                print(f"📁 Server map saved to {filepath}")
+                await message.channel.send(
+                    f"✅ Obsidian map for **{message.guild.name}** is ready in `/obsidian/{filepath.name}/`."
+                )
+                print(f"📁 Obsidian map saved to {filepath}")
             except Exception as e:
                 await message.channel.send(f"❌ Error generating server map: {e}")
         elif command == "replace":
@@ -352,7 +354,7 @@ class CommandHandler:
                 },
                 "🏗️ Server": {
                     "!serverinfo": "Export server structure (channels & roles)",
-                    "!map": "Generate a structured JSON of the server hierarchy and permissions",
+                    "!map": "Generate Obsidian markdown trees for channels and role links",
                     "!replace": "Find & replace text in channel names",
                     "!userinfo [@user]": "Show detailed info about a member",
                 },

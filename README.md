@@ -10,7 +10,7 @@ A Discord bot built with Python and **clean architecture**.
   - `!export` — Exports all statistics (members, last messages, and server structure) to the `statistics/{Server Name}/` directory.
   - `!members` — Exports a list of all server members, their roles, and account statistics (member join duration, account age, top role, and boost status) to `statistics/{Server Name}/members.csv`.
   - `!serverinfo` or `!structure` — Exports the complete server structure (channels, categories, and roles) to `statistics/{Server Name}/server_structure.md`.
-  - `!map` — Generates a structured JSON map of the server hierarchy and role permissions, saved to the `json/` directory.
+   - `!map` — Rebuilds an Obsidian markdown tree of channels and role links in `obsidian/{Server Name}/`.
 
 ## Project Structure
 
@@ -34,7 +34,7 @@ discord_bot/
 ├── infrastructure/
 │   ├── __init__.py
 │   └── bot.py               # Discord client setup & wiring
-├── json/                    # Server map JSON exports
+├── obsidian/                # Obsidian markdown map exports
 └── statistics/              # Generated reports (CSV/Markdown)
     └── {Server Name}/
         ├── last_messages.csv
