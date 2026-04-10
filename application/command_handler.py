@@ -2,6 +2,8 @@ import discord
 import asyncio
 from datetime import datetime, timedelta, timezone
 
+import json
+from pathlib import Path
 from application.statistics_service import StatisticsService
 
 # Command prefix
@@ -51,6 +53,15 @@ class CommandHandler:
         elif command in ("serverinfo", "structure"):
             # Just export structure
             self._stats_service.export_server_structure(message.guild)
+        elif command == "map":
+            # Generate and save a structured JSON map of the server locally
+            await message.channel.send("⏳ Generating and saving server map...")
+            try:
+                filepath = self._stats_service.save_server_map(message.guild)
+                await message.channel.send(f"✅ Server map for **{message.guild.name}** has been updated in /json/folder.")
+                print(f"📁 Server map saved to {filepath}")
+            except Exception as e:
+                await message.channel.send(f"❌ Error generating server map: {e}")
         elif command == "replace":
             await message.channel.send("What text do you want to search for in channel names?")
             
@@ -341,6 +352,7 @@ class CommandHandler:
                 },
                 "🏗️ Server": {
                     "!serverinfo": "Export server structure (channels & roles)",
+                    "!map": "Generate a structured JSON of the server hierarchy and permissions",
                     "!replace": "Find & replace text in channel names",
                     "!userinfo [@user]": "Show detailed info about a member",
                 },

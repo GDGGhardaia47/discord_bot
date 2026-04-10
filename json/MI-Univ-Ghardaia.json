@@ -1,0 +1,236 @@
+{
+  "server_name": "MI Univ Ghardaia",
+  "last_sync": "2026-04-10T13:49:36Z",
+  "categories": [
+    {
+      "name": "╔=== 🟡 1 Trunc commun ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": [
+        {
+          "name": "📂・ملفات",
+          "roles_with_access": [
+            "@Administration",
+            "@Dyno",
+            "@GDG_N8N",
+            "@GDG_BOT",
+            "@Statbot"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "╔=== 🔵 2 L INFO ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🔵 3 L INFO ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🔵 1 M INFO ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🔵 2 M INFO ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🟢 2 L MATH ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🟢 3 L MATH ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🟢 1 M MATH ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    },
+    {
+      "name": "╔=== 🟢 2 M MATH ===╗",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ],
+      "channels": []
+    }
+  ],
+  "uncategorized": [
+    {
+      "name": "📃・start・here",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@new role 1",
+        "@new role 2",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Islam Bot",
+        "@AFK Bot",
+        "@Statbot",
+        "@YAGPDB.xyz",
+        "@Counting Bot",
+        "@counting",
+        "@everyone"
+      ]
+    },
+    {
+      "name": "📢・إعلانات・عامة",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@new role 1",
+        "@new role 2",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Islam Bot",
+        "@AFK Bot",
+        "@Statbot",
+        "@YAGPDB.xyz",
+        "@Counting Bot",
+        "@counting",
+        "@everyone"
+      ]
+    },
+    {
+      "name": "👾・خاص・بالبوتات",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Statbot"
+      ]
+    },
+    {
+      "name": "1",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@new role 1",
+        "@new role 2",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Islam Bot",
+        "@AFK Bot",
+        "@Statbot",
+        "@YAGPDB.xyz",
+        "@Counting Bot",
+        "@counting",
+        "@everyone"
+      ]
+    },
+    {
+      "name": "marketing",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@new role 1",
+        "@new role 2",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Islam Bot",
+        "@AFK Bot",
+        "@Statbot",
+        "@YAGPDB.xyz",
+        "@Counting Bot",
+        "@counting",
+        "@everyone"
+      ]
+    },
+    {
+      "name": "islam・bot",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@new role 1",
+        "@new role 2",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Islam Bot",
+        "@AFK Bot",
+        "@Statbot",
+        "@YAGPDB.xyz",
+        "@Counting Bot",
+        "@counting",
+        "@everyone"
+      ]
+    },
+    {
+      "name": "n8n",
+      "roles_with_access": [
+        "@Administration",
+        "@Dyno",
+        "@new role 1",
+        "@new role 2",
+        "@GDG_N8N",
+        "@GDG_BOT",
+        "@Islam Bot",
+        "@AFK Bot",
+        "@Statbot",
+        "@YAGPDB.xyz",
+        "@Counting Bot",
+        "@counting",
+        "@everyone"
+      ]
+    }
+  ]
+}

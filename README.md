@@ -43,17 +43,23 @@ discord_bot/
 ## Setup
 
 1. **Install dependencies:**
+
    ```bash
+
    pip install -r requirements.txt
    ```
 
 2. **Add your Discord bot token** to the `.env` file:
+
    ```env
+
    DISCORD_TOKEN=your_actual_token_here
    ```
 
 3. **Run the bot:**
+
    ```bash
+
    python main.py
    ```
 

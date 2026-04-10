@@ -1,6 +1,7 @@
 """Application service — gathers server data and exports human-readable files."""
 
 import csv
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -277,6 +278,144 @@ class StatisticsService:
 
         print(f"📄 Exported server structure → {filepath}")
         return filepath
+
+    def get_server_map(self, guild: discord.Guild) -> dict:
+        """Generate a structured JSON map of the server hierarchy and permissions."""
+        roles = sorted(guild.roles, key=lambda r: r.position, reverse=True)
+        everyone_role = guild.default_role
+        
+        # Group channels by category
+        categories_data = []
+        uncategorized_data = []
+        
+        # 1. Process Categories
+        category_list = sorted(guild.categories, key=lambda c: c.position)
+        for cat in category_list:
+            cat_channels = []
+            # Get channels in this category, sorted by position
+            for ch in sorted(cat.channels, key=lambda c: c.position):
+                cat_channels.append({
+                    "name": ch.name,
+                    "roles_with_access": self._get_roles_with_access(ch, roles, everyone_role)
+                })
+                
+            categories_data.append({
+                "name": cat.name,
+                "roles_with_access": self._get_roles_with_access(cat, roles, everyone_role),
+                "channels": cat_channels
+            })
+            
+        # 2. Process Uncategorized Channels
+        for ch in sorted(guild.channels, key=lambda c: c.position):
+            if isinstance(ch, discord.CategoryChannel) or ch.category is not None:
+                continue
+                
+            uncategorized_data.append({
+                "name": ch.name,
+                "roles_with_access": self._get_roles_with_access(ch, roles, everyone_role)
+            })
+            
+        return {
+            "server_name": guild.name,
+            "last_sync": datetime.now(timezone.utc).isoformat(timespec='seconds').replace("+00:00", "Z"),
+            "categories": categories_data,
+            "uncategorized": uncategorized_data
+        }
+
+    def save_server_map(self, guild: discord.Guild) -> Path:
+        """Save the server map JSON to a local file in the /json directory."""
+        # Ensure 'json' directory exists at root
+        project_root = Path(__file__).resolve().parent.parent
+        json_dir = project_root / "json"
+        json_dir.mkdir(exist_ok=True)
+        
+        # Sanitize filename
+        safe_name = "".join(c for c in guild.name if c.isalnum() or c in (" ", "_", "-")).strip()
+        safe_name = safe_name.replace(" ", "-") # Replace spaces with dashes for cleaner filenames
+        if not safe_name:
+            safe_name = str(guild.id)
+            
+        filepath = json_dir / f"{safe_name}.json"
+        
+        server_map = self.get_server_map(guild)
+        
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(server_map, f, indent=2, ensure_ascii=False)
+            
+        return filepath
+
+    def _get_roles_with_access(self, channel: discord.abc.GuildChannel, roles: list[discord.Role], everyone_role: discord.Role) -> list[str]:
+        """Calculate which roles have VIEW_CHANNEL permission for a specific channel/category."""
+        allowed_role_names = []
+        
+        for role in roles:
+            if self._has_view_access(channel, role, everyone_role):
+                role_name = "@everyone" if role.is_default() else f"@{role.name}"
+                allowed_role_names.append(role_name)
+                
+        return allowed_role_names
+
+    def _has_view_access(self, channel: discord.abc.GuildChannel, role: discord.Role, everyone_role: discord.Role) -> bool:
+        """Permission calculation logic for a role in a channel."""
+        # Administrator always has access
+        if role.permissions.administrator:
+            return True
+            
+        # If checking @everyone, just use base + category + channel overwrites
+        if role.is_default():
+            can_view = role.permissions.view_channel
+            
+            # Category overwrites for @everyone
+            if hasattr(channel, 'category') and channel.category:
+                cat_everyone_ow = channel.category.overwrites_for(everyone_role)
+                if cat_everyone_ow.view_channel is True:
+                    can_view = True
+                elif cat_everyone_ow.view_channel is False:
+                    can_view = False
+            
+            # Channel overwrites for @everyone
+            chan_everyone_ow = channel.overwrites_for(everyone_role)
+            if chan_everyone_ow.view_channel is True:
+                can_view = True
+            elif chan_everyone_ow.view_channel is False:
+                can_view = False
+                
+            return can_view
+
+        # For regular roles, check combined context with @everyone
+        # Start with base permissions
+        can_view = everyone_role.permissions.view_channel or role.permissions.view_channel
+
+        # Category overwrites (only if channel is not a category itself)
+        if hasattr(channel, 'category') and channel.category:
+            cat_everyone_ow = channel.category.overwrites_for(everyone_role)
+            cat_role_ow = channel.category.overwrites_for(role)
+            
+            if cat_everyone_ow.view_channel is True:
+                can_view = True
+            elif cat_everyone_ow.view_channel is False:
+                can_view = False
+                
+            if cat_role_ow.view_channel is True:
+                can_view = True
+            elif cat_role_ow.view_channel is False:
+                can_view = False
+
+        # Channel overwrites
+        chan_everyone_ow = channel.overwrites_for(everyone_role)
+        chan_role_ow = channel.overwrites_for(role)
+        
+        if chan_everyone_ow.view_channel is True:
+            can_view = True
+        elif chan_everyone_ow.view_channel is False:
+            can_view = False
+            
+        if chan_role_ow.view_channel is True:
+            can_view = True
+        elif chan_role_ow.view_channel is False:
+            can_view = False
+            
+        return can_view
 
     def export_all(self, guild: discord.Guild) -> list[Path]:
         """Export every statistics file for *guild*."""
