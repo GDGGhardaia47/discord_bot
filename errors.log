@@ -1,0 +1,60 @@
+2026-04-12T14:06:25.781597Z - Settings validation failed
+Traceback (most recent call last):
+  File "/home/gdg/Documents/GitHub/discord_bot/main.py", line 15, in main
+    Settings.validate()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/home/gdg/Documents/GitHub/discord_bot/config/settings.py", line 22, in validate
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: DISCORD_TOKEN is not set. Please add your bot token to the .env file.
+
+
+2026-04-12T14:07:51.138920Z - Settings validation failed
+Traceback (most recent call last):
+  File "/home/gdg/Documents/GitHub/discord_bot/main.py", line 15, in main
+    Settings.validate()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/home/gdg/Documents/GitHub/discord_bot/config/settings.py", line 22, in validate
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: DISCORD_TOKEN is not set. Please add your bot token to the .env file.
+
+
+2026-04-12T14:14:33.541522Z - Settings validation failed
+Traceback (most recent call last):
+  File "/home/gdg/Documents/GitHub/discord_bot/main.py", line 29, in main
+    Settings.validate()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/home/gdg/Documents/GitHub/discord_bot/config/settings.py", line 22, in validate
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: DISCORD_TOKEN is not set. Please add your bot token to the .env file.
+
+
+2026-04-12T14:15:21.603087Z - Settings validation failed
+Traceback (most recent call last):
+  File "/home/gdg/Documents/GitHub/discord_bot/main.py", line 29, in main
+    Settings.validate()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/home/gdg/Documents/GitHub/discord_bot/config/settings.py", line 22, in validate
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: DISCORD_TOKEN is not set. Please add your bot token to the .env file.
+
+
+2026-04-12T14:17:13.719168Z - Settings validation failed
+Traceback (most recent call last):
+  File "/home/gdg/Documents/GitHub/discord_bot/main.py", line 30, in main
+    Settings.validate()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/home/gdg/Documents/GitHub/discord_bot/config/settings.py", line 22, in validate
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: DISCORD_TOKEN is not set. Please add your bot token to the .env file.
+
+

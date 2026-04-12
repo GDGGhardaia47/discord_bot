@@ -435,8 +435,12 @@ class StatisticsService:
         ordered_categories = sorted(guild.categories, key=lambda c: (c.position, c.id))
 
         roles = sorted(guild.roles, key=lambda r: r.position, reverse=True)
+        # Exclude bot-managed roles and the explicit "Admin" / "Administrator" role
         export_roles = [
-            role for role in roles if role.is_default() or not self._is_bot_role(role)
+            role
+            for role in roles
+            if role.is_default()
+            or (not self._is_bot_role(role) and role.name.casefold() not in ("admin", "administrator"))
         ]
 
         for role in export_roles:
@@ -490,6 +494,10 @@ class StatisticsService:
         allowed_role_names = []
         
         for role in roles:
+            # Omit explicit Admin/Administrator role from the exported lists
+            if role.name and role.name.casefold() in ("admin", "administrator"):
+                continue
+
             if self._has_view_access(channel, role, everyone_role):
                 role_name = "@everyone" if role.is_default() else f"@{role.name}"
                 allowed_role_names.append(role_name)

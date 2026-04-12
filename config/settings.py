@@ -1,5 +1,10 @@
 import os
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv
+except Exception:
+    # Allow running even if python-dotenv is not installed in the environment.
+    def load_dotenv(*args, **kwargs):
+        return None
 
 
 load_dotenv()
